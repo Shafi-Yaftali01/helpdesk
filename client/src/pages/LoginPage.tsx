@@ -3,6 +3,7 @@ import { Navigate, useNavigate } from "react-router";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
+import { DEMO_CREDENTIALS } from "core/constants/demo.ts";
 import { signIn, useSession } from "@/lib/auth-client";
 import {
   Card,
@@ -29,6 +30,7 @@ export default function LoginPage() {
   const { data: session, isPending } = useSession();
   const navigate = useNavigate();
   const [serverError, setServerError] = useState("");
+  const [isDemoSigningIn, setIsDemoSigningIn] = useState(false);
 
   const {
     register,
@@ -36,6 +38,10 @@ export default function LoginPage() {
     formState: { errors, isSubmitting },
   } = useForm<LoginFormData>({
     resolver: zodResolver(loginSchema),
+    defaultValues: {
+      email: DEMO_CREDENTIALS.email,
+      password: DEMO_CREDENTIALS.password,
+    },
   });
 
   if (isPending) {
@@ -64,6 +70,27 @@ export default function LoginPage() {
     navigate("/", { replace: true });
   };
 
+  const onDemoLogin = async () => {
+    setServerError("");
+    setIsDemoSigningIn(true);
+
+    const { error } = await signIn.email({
+      email: DEMO_CREDENTIALS.email,
+      password: DEMO_CREDENTIALS.password,
+    });
+
+    setIsDemoSigningIn(false);
+
+    if (error) {
+      setServerError(error.message ?? "Demo login failed");
+      return;
+    }
+
+    navigate("/", { replace: true });
+  };
+
+  const isBusy = isSubmitting || isDemoSigningIn;
+
   return (
     <div className="flex items-center justify-center min-h-screen bg-background">
       <div className="w-full max-w-[400px] px-4 animate-in-page">
@@ -82,7 +109,7 @@ export default function LoginPage() {
           <CardHeader>
             <CardTitle>Sign in</CardTitle>
             <CardDescription>
-              Enter your credentials to continue
+              Demo credentials are pre-filled — click Sign in or use Demo Login
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -96,7 +123,7 @@ export default function LoginPage() {
                   <Input
                     id="email"
                     type="email"
-                    placeholder="admin@example.com"
+                    placeholder="demo@example.com"
                     {...register("email")}
                   />
                   {errors.email && (
@@ -115,15 +142,23 @@ export default function LoginPage() {
                     <ErrorMessage message={errors.password.message} />
                   )}
                 </div>
-                <Button
-                  type="submit"
-                  className="w-full"
-                  disabled={isSubmitting}
-                >
+                <Button type="submit" className="w-full" disabled={isBusy}>
                   {isSubmitting && (
                     <Loader2 className="animate-spin mr-2 h-4 w-4" />
                   )}
                   {isSubmitting ? "Signing in..." : "Sign in"}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-full"
+                  disabled={isBusy}
+                  onClick={onDemoLogin}
+                >
+                  {isDemoSigningIn && (
+                    <Loader2 className="animate-spin mr-2 h-4 w-4" />
+                  )}
+                  {isDemoSigningIn ? "Signing in..." : "Demo Login"}
                 </Button>
               </div>
             </form>

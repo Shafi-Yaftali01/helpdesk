@@ -935,19 +935,34 @@ const tickets: {
   },
 ];
 
-async function main() {
-  // Clear existing tickets
-  await prisma.ticket.deleteMany();
+export async function seedTickets(
+  client: PrismaClient,
+  options: { clear?: boolean; minCount?: number } = {}
+) {
+  const minCount = options.minCount ?? 10;
+  const existing = await client.ticket.count();
 
-  // Insert all 100 tickets
-  await prisma.ticket.createMany({ data: tickets });
+  if (options.clear || existing < minCount) {
+    await client.reply.deleteMany();
+    await client.ticket.deleteMany();
+  } else {
+    console.log(`Tickets already exist (${existing}) — skipping.`);
+    return;
+  }
 
+  await client.ticket.createMany({ data: tickets });
   console.log(`Seeded ${tickets.length} tickets successfully.`);
 }
 
-main()
-  .catch((e) => {
-    console.error(e);
-    process.exit(1);
-  })
-  .finally(() => prisma.$disconnect());
+async function main() {
+  await seedTickets(prisma, { clear: true });
+}
+
+if (import.meta.main) {
+  main()
+    .catch((e) => {
+      console.error(e);
+      process.exit(1);
+    })
+    .finally(() => prisma.$disconnect());
+}

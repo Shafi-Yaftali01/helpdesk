@@ -4,9 +4,83 @@ import { PrismaClient } from "../src/generated/prisma/client";
 import { Role } from "../src/generated/prisma/client";
 import { hashPassword } from "better-auth/crypto";
 import { AI_AGENT_ID } from "core/constants/ai-agent.ts";
+import { DEMO_CREDENTIALS } from "core/constants/demo.ts";
+import { seedTickets } from "./seed-tickets.ts";
 
 const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL });
 const prisma = new PrismaClient({ adapter });
+
+async function ensureCredentialUser(options: {
+  email: string;
+  password: string;
+  name: string;
+  role: Role;
+}) {
+  const { email, password, name, role } = options;
+  const now = new Date();
+  const hashedPassword = await hashPassword(password);
+  const existing = await prisma.user.findUnique({ where: { email } });
+
+  if (existing) {
+    await prisma.user.update({
+      where: { id: existing.id },
+      data: { name, role, updatedAt: now },
+    });
+
+    const account = await prisma.account.findFirst({
+      where: { userId: existing.id, providerId: "credential" },
+    });
+
+    if (account) {
+      await prisma.account.update({
+        where: { id: account.id },
+        data: { password: hashedPassword, updatedAt: now },
+      });
+    } else {
+      await prisma.account.create({
+        data: {
+          id: crypto.randomUUID(),
+          accountId: existing.id,
+          providerId: "credential",
+          userId: existing.id,
+          password: hashedPassword,
+          createdAt: now,
+          updatedAt: now,
+        },
+      });
+    }
+
+    console.log(`User ${email} already existed — password/role refreshed.`);
+    return;
+  }
+
+  const userId = crypto.randomUUID();
+  await prisma.$transaction([
+    prisma.user.create({
+      data: {
+        id: userId,
+        name,
+        email,
+        emailVerified: false,
+        role,
+        createdAt: now,
+        updatedAt: now,
+      },
+    }),
+    prisma.account.create({
+      data: {
+        id: crypto.randomUUID(),
+        accountId: userId,
+        providerId: "credential",
+        userId,
+        password: hashedPassword,
+        createdAt: now,
+        updatedAt: now,
+      },
+    }),
+  ]);
+  console.log(`User ${email} created successfully.`);
+}
 
 async function main() {
   const email = process.env.SEED_ADMIN_EMAIL;
@@ -18,44 +92,24 @@ async function main() {
     );
   }
 
-  const now = new Date();
+  // Seed env-configured admin
+  await ensureCredentialUser({
+    email,
+    password,
+    name: "Admin",
+    role: Role.admin,
+  });
 
-  // Seed admin user
-  const existingAdmin = await prisma.user.findUnique({ where: { email } });
-  if (existingAdmin) {
-    console.log(`Admin user ${email} already exists — skipping.`);
-  } else {
-    const hashedPassword = await hashPassword(password);
-    const userId = crypto.randomUUID();
-
-    await prisma.$transaction([
-      prisma.user.create({
-        data: {
-          id: userId,
-          name: "Admin",
-          email,
-          emailVerified: false,
-          role: Role.admin,
-          createdAt: now,
-          updatedAt: now,
-        },
-      }),
-      prisma.account.create({
-        data: {
-          id: crypto.randomUUID(),
-          accountId: userId,
-          providerId: "credential",
-          userId,
-          password: hashedPassword,
-          createdAt: now,
-          updatedAt: now,
-        },
-      }),
-    ]);
-    console.log(`Admin user ${email} created successfully.`);
-  }
+  // Dedicated public demo admin for job applications / live demos
+  await ensureCredentialUser({
+    email: DEMO_CREDENTIALS.email,
+    password: DEMO_CREDENTIALS.password,
+    name: DEMO_CREDENTIALS.name,
+    role: Role.admin,
+  });
 
   // Seed AI agent user
+  const now = new Date();
   const existingAI = await prisma.user.findUnique({
     where: { id: AI_AGENT_ID },
   });
@@ -75,6 +129,9 @@ async function main() {
     });
     console.log("AI agent user created successfully.");
   }
+
+  // Fake tickets so reviewers can explore the dashboard
+  await seedTickets(prisma);
 }
 
 main()

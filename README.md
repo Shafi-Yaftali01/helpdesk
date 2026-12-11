@@ -63,6 +63,8 @@ e2e/      - Playwright E2E tests
    cd server
    bunx prisma migrate dev
    bunx prisma db seed
+   # Creates admin (from SEED_ADMIN_*), demo login (demo@example.com / Demo123!),
+   # and sample tickets for exploring the dashboard.
    ```
 
 4. **Start the dev servers**

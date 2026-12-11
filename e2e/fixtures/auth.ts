@@ -24,8 +24,9 @@ export async function login(
   await page.goto("/login");
   await page.getByLabel("Email").fill(credentials.email);
   await page.getByLabel("Password").fill(credentials.password);
-  await page.getByRole("button", { name: /sign in/i }).click();
+  await page.getByRole("button", { name: /^sign in$/i }).click();
 }
+
 
 /**
  * Logs in as the seeded admin user

@@ -19,13 +19,17 @@ test.describe("Authentication", () => {
       await expect(page.getByText("Welcome back")).toBeVisible();
       await expect(page.getByText(/sign in to your helpdesk account/i)).toBeVisible();
 
-      // Check form fields
+      // Check form fields (demo credentials are pre-filled)
       await expect(page.getByLabel("Email")).toBeVisible();
       await expect(page.getByLabel("Password")).toBeVisible();
+      await expect(page.getByLabel("Email")).toHaveValue("demo@example.com");
 
-      // Check submit button
+      // Check submit + demo login buttons
       await expect(
-        page.getByRole("button", { name: /sign in/i })
+        page.getByRole("button", { name: /^sign in$/i })
+      ).toBeVisible();
+      await expect(
+        page.getByRole("button", { name: /demo login/i })
       ).toBeVisible();
     });
 
@@ -44,7 +48,7 @@ test.describe("Authentication", () => {
     test("should show error with invalid email format", async ({ page }) => {
       await page.getByLabel("Email").fill("invalid-email");
       await page.getByLabel("Password").fill("password123");
-      await page.getByRole("button", { name: /sign in/i }).click();
+      await page.getByRole("button", { name: /^sign in$/i }).click();
 
       // Should show client-side validation error
       await expect(
@@ -56,8 +60,9 @@ test.describe("Authentication", () => {
     });
 
     test("should show error with empty email", async ({ page }) => {
+      await page.getByLabel("Email").fill("");
       await page.getByLabel("Password").fill("password123");
-      await page.getByRole("button", { name: /sign in/i }).click();
+      await page.getByRole("button", { name: /^sign in$/i }).click();
 
       // Should show client-side validation error
       await expect(
@@ -70,7 +75,8 @@ test.describe("Authentication", () => {
 
     test("should show error with empty password", async ({ page }) => {
       await page.getByLabel("Email").fill(TEST_USERS.admin.email);
-      await page.getByRole("button", { name: /sign in/i }).click();
+      await page.getByLabel("Password").fill("");
+      await page.getByRole("button", { name: /^sign in$/i }).click();
 
       // Should show client-side validation error
       await expect(page.getByText(/password is required/i)).toBeVisible();
@@ -82,7 +88,9 @@ test.describe("Authentication", () => {
     test("should show error with empty email and password", async ({
       page,
     }) => {
-      await page.getByRole("button", { name: /sign in/i }).click();
+      await page.getByLabel("Email").fill("");
+      await page.getByLabel("Password").fill("");
+      await page.getByRole("button", { name: /^sign in$/i }).click();
 
       // Should show both validation errors
       await expect(
@@ -142,7 +150,7 @@ test.describe("Authentication", () => {
 
       await page.getByLabel("Email").fill(TEST_USERS.admin.email);
       await page.getByLabel("Password").fill(TEST_USERS.admin.password);
-      await page.getByRole("button", { name: /sign in/i }).click();
+      await page.getByRole("button", { name: /^sign in$/i }).click();
 
       // Check loading state appears (button disabled with loading text)
       await expect(page.getByText(/signing in.../i)).toBeVisible();
