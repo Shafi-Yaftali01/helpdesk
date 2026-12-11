@@ -3,6 +3,7 @@ import path from "path";
 import type { PgBoss } from "pg-boss";
 import { generateText } from "ai";
 import { openai } from "@ai-sdk/openai";
+import { AI_MODEL } from "core/constants/ai-model.ts";
 import Sentry from "./sentry";
 import prisma from "../db";
 import { sendEmailJob } from "./send-email";
@@ -41,7 +42,7 @@ export async function registerAutoResolveWorker(boss: PgBoss): Promise<void> {
     let response: string;
     try {
       const { text } = await generateText({
-        model: openai("gpt-5-nano"),
+        model: openai(AI_MODEL),
         system:
           "You are a friendly and professional support agent for Helpdesk. " +
           "Use ONLY the following knowledge base to answer the customer's question.\n\n" +
